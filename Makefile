@@ -50,7 +50,7 @@ BUILDER_NAME := multiarch-builder
 
 .PHONY: help build test run fmt vet lint clean
 .PHONY: linux arm macos windows all
-.PHONY: image docker-test docker-test-all docker-run docker-build-all
+.PHONY: image push docker-test docker-test-all docker-run docker-build-all
 .PHONY: setup-buildx
 .PHONY: release release-package release-create release-upload release-notes
 .PHONY: update-chart-values update-chart-image
@@ -87,7 +87,12 @@ vet: ## Run go vet
 	@echo "Running go vet..."
 	@go vet ./...
 
-lint: fmt vet ## Run fmt and vet together
+lint: fmt vet ## Run fmt, vet, and golangci-lint
+	@if command -v golangci-lint >/dev/null 2>&1; then \
+		golangci-lint run ./...; \
+	else \
+		echo "golangci-lint not installed, skipping (fmt+vet ran)"; \
+	fi
 
 # Cross-Platform Build Targets
 linux: ## Build binary for Linux (amd64)
@@ -216,6 +221,12 @@ docker-test-all: setup-buildx ## Run tests in Docker containers for all platform
 	@echo "========================================="
 	@echo "All platform tests completed successfully!"
 	@echo "========================================="
+
+push: image ## Push Docker image to registry (requires docker login to $(REGISTRY))
+	@echo "Pushing image to $(REGISTRY)/$(IMAGE_REPO):$(VERSION)..."
+	@docker tag $(HOST_IMAGE_TAG) $(REGISTRY)/$(IMAGE_REPO):$(VERSION)
+	@docker push $(REGISTRY)/$(IMAGE_REPO):$(VERSION)
+	@echo "Image pushed: $(REGISTRY)/$(IMAGE_REPO):$(VERSION)"
 
 docker-run: image ## Run the bot in Docker container
 	@if [ -z "$$TELE_TOKEN" ]; then \

@@ -8,6 +8,17 @@ import (
 	tele "gopkg.in/telebot.v4"
 )
 
+const bookInfo = `My Favorite Book 📖
+
+Title:   The Pragmatic Programmer
+Authors: David Thomas, Andrew Hunt
+Year:    1999 (20th anniversary ed. 2019)
+Genre:   Software Engineering
+
+A timeless guide to software craftsmanship — covering
+tools, practices, and philosophy for writing clean,
+maintainable code.`
+
 // Bot represents the Telegram bot instance
 type Bot struct {
 	bot *tele.Bot
@@ -55,7 +66,8 @@ func (b *Bot) Start() {
 		helpText := `Available commands:
 /start - Start the bot
 /help - Show this help message
-/status - Check bot status`
+/status - Check bot status
+/book - Show my favorite book`
 		return c.Send(helpText)
 	})
 
@@ -63,6 +75,12 @@ func (b *Bot) Start() {
 	b.bot.Handle("/status", func(c tele.Context) error {
 		b.logCommand(c, "/status")
 		return c.Send("Bot is running and healthy!")
+	})
+
+	// Handle /book command
+	b.bot.Handle("/book", func(c tele.Context) error {
+		b.logCommand(c, "/book")
+		return c.Send(bookInfo)
 	})
 
 	// Handle text messages

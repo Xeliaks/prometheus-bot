@@ -33,6 +33,8 @@ pipeline {
         BINARY_NAME = "${params.OS == 'windows' ? "${APP_NAME}-${PLATFORM}.exe" : "${APP_NAME}-${PLATFORM}"}"
         GOOS = "${params.OS}"
         GOARCH = "${params.ARCH}"
+        REGISTRY = 'ghcr.io'
+        IMAGE_REPO = 'yehormaksymchuk/kbot'
     }
     
     stages {
@@ -370,6 +372,39 @@ pipeline {
             }
         }
         
+        stage('Docker Build') {
+            steps {
+                echo "Building Docker image for ${PLATFORM}..."
+                sh """
+                    docker build \
+                        --build-arg TARGETOS=${GOOS} \
+                        --build-arg TARGETARCH=${GOARCH} \
+                        --build-arg BUILD_VERSION=${GIT_COMMIT} \
+                        --build-arg VCS_REF=${GIT_COMMIT} \
+                        -t ${REGISTRY}/${IMAGE_REPO}:${GIT_COMMIT}-${PLATFORM} \
+                        .
+                    echo "Image built: ${REGISTRY}/${IMAGE_REPO}:${GIT_COMMIT}-${PLATFORM}"
+                """
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                echo "Pushing Docker image to ${REGISTRY}..."
+                withCredentials([usernamePassword(
+                    credentialsId: 'ghcr-credentials',
+                    usernameVariable: 'REGISTRY_USER',
+                    passwordVariable: 'REGISTRY_TOKEN'
+                )]) {
+                    sh """
+                        echo "\${REGISTRY_TOKEN}" | docker login ${REGISTRY} -u \${REGISTRY_USER} --password-stdin
+                        docker push ${REGISTRY}/${IMAGE_REPO}:${GIT_COMMIT}-${PLATFORM}
+                        echo "Image pushed: ${REGISTRY}/${IMAGE_REPO}:${GIT_COMMIT}-${PLATFORM}"
+                    """
+                }
+            }
+        }
+
         stage('Archive Artifacts') {
             steps {
                 echo "Archiving build artifacts..."
